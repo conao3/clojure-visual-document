@@ -1,4 +1,12 @@
-# visual-document
+<p align="center"><img src="docs/assets/banner.png" alt="visual-document: Generates a browsable visual reference site for Clojure core functions" width="880"></p>
+
+<p align="center"><strong>Generates a browsable visual reference site for Clojure core functions</strong></p>
+
+<p align="center"><a href="LICENSE"><img src="https://img.shields.io/github/license/conao3/clojure-visual-document" alt="License"></a> <a href="https://github.com/conao3/clojure-visual-document/stargazers"><img src="https://img.shields.io/github/stars/conao3/clojure-visual-document?style=flat" alt="GitHub stars"></a></p>
+
+<p align="center"><a href="#features">Features</a> | <a href="#getting-started">Getting Started</a> | <a href="#build">Build</a> | <a href="#license">License</a></p>
+
+<h1>visual-document</h1>
 
 A static site generator for creating visual documentation and cheatsheets for Clojure core functions.
 
