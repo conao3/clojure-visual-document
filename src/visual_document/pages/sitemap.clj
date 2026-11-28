@@ -10,5 +10,7 @@
                (filter (fn [[key _val]]
                          (str/ends-with? key ".html")))
                (map (fn [[key_ _val]]
-                      (let [key (-> key_ (str/replace #"/index\.html$" ""))]
+                      (let [key (if (= key_ "/index.html")
+                                  "/"
+                                  (str/replace key_ #"/index\.html$" ""))]
                         [:li [:a {:href key} key]]))))]})
