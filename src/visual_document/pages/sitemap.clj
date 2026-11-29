@@ -1,6 +1,11 @@
 (ns visual-document.pages.sitemap 
   (:require
-   [clojure.string :as str]))
+   [clojure.string :as str])
+  (:import
+   [java.net URI]))
+
+(defn path->href [path]
+  (.toASCIIString (URI. nil nil path nil)))
 
 (defn sitemap-html [obj]
   {:title "sitemap"
@@ -13,4 +18,4 @@
                       (let [key (if (= key_ "/index.html")
                                   "/"
                                   (str/replace key_ #"/index\.html$" ""))]
-                        [:li [:a {:href key} key]]))))]})
+                        [:li [:a {:href (path->href key)} key]]))))]})

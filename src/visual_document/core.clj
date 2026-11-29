@@ -2,7 +2,6 @@
   (:require
    [clojure.tools.logging :as log]
    [hiccup.page :as h.page]
-   [hiccup.util :as h.util]
    [hiccup2.core :as h]
    [ring.adapter.jetty :as jetty]
    [stasis.core :as stasis]
@@ -16,22 +15,23 @@
 (def stasis-config {:stasis/ignore-nil-pages? true})
 
 (defn render-page [{:keys [title body]}]
-  (h.page/html5 {:lang "ja"}
-   [:head
-    [:meta {:http-equiv "Content-Type" :content "text/html; charset=utf-8"}]
-    [:meta {:name "viewport" :content "width=device-width,initial-scale=1"}]
-    [:title (format "%s - %s" title blog-name)]
-    (h.page/include-css "/assets/modern-css-reset.css")
-    (h.page/include-css "/assets/spectrum/color-palette.css")
-    (h.page/include-css "/assets/spectrum/typography.css")
-    (h.page/include-css "/assets/index.css")]
-   [:body
-    [:h2 blog-name]
-    [:div {:style {:display "flex"}}
-     [:a {:href "/"} "Home"]]
-    (if (h.util/raw-string? body)
-      (h/raw body)
-      (h/html body))]))
+  (str
+   (h/html {:mode :html}
+     (h.page/doctype :html5)
+     [:html {:lang "ja"}
+      [:head
+       [:meta {:http-equiv "Content-Type" :content "text/html; charset=utf-8"}]
+       [:meta {:name "viewport" :content "width=device-width,initial-scale=1"}]
+       [:title (format "%s - %s" title blog-name)]
+       (h.page/include-css "/assets/modern-css-reset.css")
+       (h.page/include-css "/assets/spectrum/color-palette.css")
+       (h.page/include-css "/assets/spectrum/typography.css")
+       (h.page/include-css "/assets/index.css")]
+      [:body
+       [:h2 blog-name]
+       [:div {:style {:display "flex"}}
+        [:a {:href "/"} "Home"]]
+       body]])))
 
 (defn site []
   (let [obj (stasis/merge-page-sources
