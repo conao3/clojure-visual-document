@@ -27,3 +27,27 @@ body {
 a {
     color: var(--blue-800);
 }
+
+.site-nav {
+    display: flex;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.catalog-filter input {
+    display: block;
+    width: min(100%, 24rem);
+    padding: 0.25rem 0.5rem;
+}
+
+.catalog-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+    gap: 0.25rem 1rem;
+    list-style: none;
+    padding: 0;
+}
+
+.catalog-list a {
+    overflow-wrap: anywhere;
+}

@@ -5,6 +5,7 @@
    [hiccup2.core :as h]
    [stasis.core :as stasis]
    [visual-document.core :as c]
+   [visual-document.pages.index :as c.pages.index]
    [visual-document.pages.ns :as c.pages.ns]
    [visual-document.pages.sitemap :as c.pages.sitemap])
   (:import
@@ -32,7 +33,7 @@
   (t/testing "strings in the title and the body are escaped"
     (let [html (c/render-page {:title "clojure/core/<" :body [:p "<lambda> & \"x\""]})]
       (t/is (string? html))
-      (t/is (str/starts-with? html "<!DOCTYPE html>\n<html lang=\"ja\">"))
+      (t/is (str/starts-with? html "<!DOCTYPE html>\n<html lang=\"en\">"))
       (t/is (str/includes? html "<title>clojure/core/&lt; - clojure.core cheatsheet</title>"))
       (t/is (str/includes? html "<p>&lt;lambda&gt; &amp; &quot;x&quot;</p>"))))
   (t/testing "a rendered body is kept as is"
@@ -42,11 +43,11 @@
 (t/deftest sitemap-test
   (t/is (= [:ul
             [[:li [:a {:href "/"} "/"]]
-             [:li [:a {:href "/ns/clojure/core/*print-length*"} "/ns/clojure/core/*print-length*"]]
-             [:li [:a {:href "/ns/clojure/core/-%3E"} "/ns/clojure/core/->"]]
-             [:li [:a {:href "/ns/clojure/core/a%25b%23c"} "/ns/clojure/core/a%b#c"]]
-             [:li [:a {:href "/ns/clojure/core/coll%3F"} "/ns/clojure/core/coll?"]]
-             [:li [:a {:href "/ns/clojure/core/map"} "/ns/clojure/core/map"]]]]
+             [:li [:a {:href "/ns/clojure/core/*print-length*/"} "/ns/clojure/core/*print-length*"]]
+             [:li [:a {:href "/ns/clojure/core/-%3E/"} "/ns/clojure/core/->"]]
+             [:li [:a {:href "/ns/clojure/core/a%25b%23c/"} "/ns/clojure/core/a%b#c"]]
+             [:li [:a {:href "/ns/clojure/core/coll%3F/"} "/ns/clojure/core/coll?"]]
+             [:li [:a {:href "/ns/clojure/core/map/"} "/ns/clojure/core/map"]]]]
            (:body (c.pages.sitemap/sitemap-html {"/index.html" ""
                                                  "/assets/index.css" ""
                                                  "/ns/clojure/core/*print-length*/index.html" ""
@@ -81,5 +82,72 @@
                     (map (fn [[_li [_a {:keys [href]}]]]
                            (let [uri (URI. href)]
                              (when-not (or (.getRawQuery uri) (.getRawFragment uri))
-                               (stasis/normalize-uri (str (str/replace (.getRawPath uri) #"/$" "") "/"))))))
+                               (stasis/normalize-uri (.getRawPath uri))))))
                     set))))))
+
+(t/deftest document-test
+  (t/testing "metadata supplies the real var spelling without changing well-known URLs"
+    (t/is (= {:path "/ns/clojure/core/[s]/index.html",
+              :var-name "/",
+              :var-namespace "clojure.core"}
+             (-> (c.pages.ns/document ["/clojure/core/[s].yml" "ns: clojure.core\nname: /\n"])
+                 (dissoc :page))))
+    (t/is (= "/ns/clojure/core/map?/index.html"
+             (first (c.pages.ns/page ["/clojure/core/map?.yml" "name: map?\n"])))))
+  (t/testing "the last segment can neither navigate up nor collapse into its parent"
+    (t/is (= "/ns/clojure/core/[dot-dot]/index.html"
+             (first (c.pages.ns/page ["/clojure/core/...yml" "name: ..\n"]))))
+    (t/is (= "/ns/clojure/core/[dot]/index.html"
+             (first (c.pages.ns/page ["/clojure/core/..yml" "name: .\n"])))))
+  (t/testing "optional metadata falls back to the source path"
+    (t/is (= {:var-name "fallback", :var-namespace "example.core"}
+             (select-keys (c.pages.ns/document ["/example/core/fallback.yml" "name: ' '\n"])
+                          [:var-name :var-namespace]))))
+  (t/testing "invalid data fails with the source path instead of a low-level map error"
+    (doseq [yml ["[one, two]" "name: [unclosed"]]
+      (let [error (try
+                    (c.pages.ns/document ["/example/broken.yml" yml])
+                    nil
+                    (catch clojure.lang.ExceptionInfo error error))]
+        (t/is (= "/example/broken.yml" (:path (ex-data error))))
+        (t/is (some-> error ex-message (str/includes? "/example/broken.yml")))))))
+
+(t/deftest catalog-test
+  (let [docs (map c.pages.ns/document [["/clojure/core/z.yml" "name: z\n"]
+                                       ["/clojure/core/<.yml" "name: '<'\n"]
+                                       ["/clojure/core/[s].yml" "name: /\n"]])
+        html (c/render-page (c.pages.index/page docs))]
+    (t/is (str/includes? html "<label for=\"catalog-query\">Filter by var name</label>"))
+    (t/is (str/includes? html "href=\"/ns/clojure/core/%5Bs%5D/\"><code>/</code>"))
+    (t/is (str/includes? html "href=\"/ns/clojure/core/%3C/\"><code>&lt;</code>"))
+    (t/is (str/includes? html "data-qualified-name=\"clojure.core/&lt;\""))
+    (t/is (= ["/" "&lt;" "z"] (map second (re-seq #"<code>([^<]+)</code>" html))))
+    (t/is (str/includes? html "src=\"/assets/catalog.js\""))
+    (t/is (str/includes? (c/render-page (c.pages.index/page)) "No vars are available."))))
+
+(t/deftest handler-test
+  (let [site (c/site)]
+    (with-redefs [c/site (constantly site)]
+      (let [handler (c/handler)
+            home (handler {:uri "/"})
+            css (handler {:uri "/assets/index.css"})
+            script (handler {:uri "/assets/catalog.js"})
+            dot-dot (handler {:uri "/ns/clojure/core/%5Bdot-dot%5D/"})
+            division (handler {:uri "/ns/clojure/core/%5Bs%5D/"})
+            predicate (handler {:uri "/ns/clojure/core/coll%3F/"})]
+        (t/is (str/includes? (:body home) "href=\"/sitemap/\""))
+        (t/is (str/includes? (:body home) "href=\"/ns/clojure/core/%5Bdot-dot%5D/\""))
+        (t/is (every? #(= 200 (:status %)) [home css script dot-dot division predicate]))
+        (t/is (= "text/css" (get-in css [:headers "Content-Type"])))
+        (t/is (= "text/javascript" (get-in script [:headers "Content-Type"])))
+        (t/is (str/includes? (:body dot-dot) ":name .."))
+        (t/is (str/includes? (:body division) ":name /"))
+        (t/is (str/includes? (:body predicate) ":name coll?"))
+        (t/is (= 404 (:status (handler {:uri "/missing/"}))))))))
+
+(t/deftest validate-before-export-test
+  (let [cleared? (atom false)]
+    (with-redefs [c/site (fn [] (throw (ex-info "Invalid fixture" {})))
+                  stasis/empty-directory! (fn [_] (reset! cleared? true))]
+      (t/is (thrown-with-msg? clojure.lang.ExceptionInfo #"Invalid fixture" (c/export))))
+    (t/is (false? @cleared?))))

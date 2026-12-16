@@ -4,6 +4,10 @@ all:
 test:
 	clojure -M:dev:test
 
+.PHONY: test-browser
+test-browser:
+	node --test test/js/catalog.test.cjs
+
 .PHONY: format
 format:
 	nix fmt

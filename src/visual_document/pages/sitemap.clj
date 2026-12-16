@@ -1,21 +1,17 @@
-(ns visual-document.pages.sitemap 
+(ns visual-document.pages.sitemap
   (:require
-   [clojure.string :as str])
-  (:import
-   [java.net URI]))
+   [clojure.string :as str]
+   [visual-document.routes :as routes]))
 
 (defn path->href [path]
-  (.toASCIIString (URI. nil nil path nil)))
+  (routes/path->href path))
 
 (defn sitemap-html [obj]
   {:title "sitemap"
    :body [:ul
-          (->> obj
-               (sort-by key)
-               (filter (fn [[key _val]]
-                         (str/ends-with? key ".html")))
-               (map (fn [[key_ _val]]
-                      (let [key (if (= key_ "/index.html")
-                                  "/"
-                                  (str/replace key_ #"/index\.html$" ""))]
-                        [:li [:a {:href (path->href key)} key]]))))]})
+          (for [path (sort (keys obj))
+                :when (str/ends-with? path ".html")]
+            [:li [:a {:href (routes/page-path->href path)}
+                  (if (= path "/index.html")
+                    "/"
+                    (str/replace path #"/index\.html$" ""))]])]})
