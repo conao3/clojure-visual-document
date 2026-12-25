@@ -4,12 +4,19 @@
    [clojure.walk :as walk]
    [clj-yaml.core :as yaml]))
 
+(defn- restore-destructuring-defaults
+  "YAML mapping keys are parsed as keywords, but :or binds defaults to symbols."
+  [data]
+  (if (map? (:or data))
+    (update data :or update-keys symbol)
+    data))
+
 (defn format-value [val]
   (if (coll? val)
     (let [data (walk/postwalk (fn [val]
                                 (cond
                                   (string? val) (symbol val)
-                                  (map? val) (into {} val)
+                                  (map? val) (restore-destructuring-defaults (into {} val))
                                   (sequential? val) (vec val)
                                   :else val))
                               val)]

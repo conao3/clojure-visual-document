@@ -9,7 +9,7 @@ arglists:
 - [x]
 doc: Returns true if x implements IPersistentList
 
-c/category: colleciton
+c/category: collection
 c/source: |
   (instance? clojure.lang.IPersistentList x)
 c/fn-notation: |

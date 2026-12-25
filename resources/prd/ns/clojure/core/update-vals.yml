@@ -12,7 +12,7 @@ file: clojure/core.clj
 name: update-vals
 ns: clojure.core
 
-c/cateogry: collection
+c/category: collection
 c/source: |
   (with-meta
     (persistent!

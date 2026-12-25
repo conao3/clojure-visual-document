@@ -15,7 +15,7 @@ doc: |-
   Creates a new seq containing the items prepended to the rest, the
     last of which will be treated as a sequence.
 
-c/category: colleciton
+c/category: collection
 c/source: |
   ([args] (seq args))
   ([a args] (cons a args))

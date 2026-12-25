@@ -1,7 +1,9 @@
 (ns visual-document.core-test
   (:require
+   [clj-yaml.core :as yaml]
    [clojure.string :as str]
    [clojure.test :as t]
+   [clojure.walk :as walk]
    [hiccup2.core :as h]
    [stasis.core :as stasis]
    [visual-document.core :as c]
@@ -24,7 +26,7 @@
              (render-var "arglists:\n- []\n- [f, coll]\n- [f, c1, '&', colls]\n")))
     (t/is (= "<ul><li>:arglists ([m [k &amp; ks] v])</li></ul>"
              (render-var "arglists:\n- - m\n  - [k, '&', ks]\n  - v\n")))
-    (t/is (= "<ul><li>:arglists ([step &amp; {:keys [vf kf], :or {:vf identity, :initk nil}}])</li></ul>"
+    (t/is (= "<ul><li>:arglists ([step &amp; {:keys [vf kf], :or {vf identity, initk nil}}])</li></ul>"
              (render-var "arglists:\n- - step\n  - '&'\n  - keys: [vf, kf]\n    or: {vf: identity, initk: null}\n")))
     (t/is (= "<ul><li>:inline-arities (1 2)</li></ul>"
              (render-var "inline-arities: [1, 2]\n")))))
@@ -62,6 +64,25 @@
                                (and (str/ends-with? key ".html")
                                     (re-find #"@[0-9a-f]{6,}" val))))
                      (map key)))))
+
+(t/deftest production-metadata-test
+  (let [documents (stasis/slurp-directory "resources/prd/ns" #"\.yml$")]
+    (t/testing "arglists match the metadata of the documented var"
+      (let [strip-ns (partial walk/postwalk #(if (symbol? %) (symbol (name %)) %))]
+        (doseq [[path yml] documents
+                :let [{:keys [ns name arglists]} (yaml/parse-string yml)
+                      documented-var (ns-resolve (symbol ns) (symbol name))]]
+          (t/is (some? documented-var) path)
+          (t/is (= (strip-ns (:arglists (meta documented-var)))
+                   (some-> arglists c.pages.ns/format-value read-string))
+                path))))
+    (t/testing "annotations use known keys and categories"
+      (doseq [[path yml] documents
+              :let [data (yaml/parse-string yml)]]
+        (t/is (empty? (remove #{:c/category :c/source :c/function :c/fn-notation :c/fn-notation-env :c/impl}
+                              (filter #(= "c" (namespace %)) (keys data))))
+              path)
+        (t/is (contains? #{nil "collection" "predicate"} (:c/category data)) path)))))
 
 (t/deftest site-escape-test
   (t/is (empty? (->> (c/site)

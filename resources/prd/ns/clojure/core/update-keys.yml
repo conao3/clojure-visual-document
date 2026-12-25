@@ -14,7 +14,7 @@ file: clojure/core.clj
 name: update-keys
 ns: clojure.core
 
-c/cateogry: collection
+c/category: collection
 c/source: |
   (let [ret (persistent!
              (reduce-kv (fn [acc k v] (assoc! acc (f k) v))
