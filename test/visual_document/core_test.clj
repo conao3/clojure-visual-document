@@ -58,34 +58,40 @@
                                                  "/ns/clojure/core/coll?/index.html" ""
                                                  "/ns/clojure/core/map/index.html" ""})))))
 
+(def ^:dynamic ^:private *site* nil)
+
+(t/use-fixtures :once
+  (fn [run-tests]
+    (binding [*site* (delay (c/site))]
+      (run-tests))))
+
 (t/deftest site-test
-  (t/is (empty? (->> (c/site)
+  (t/is (empty? (->> @*site*
                      (filter (fn [[key val]]
                                (and (str/ends-with? key ".html")
                                     (re-find #"@[0-9a-f]{6,}" val))))
                      (map key)))))
 
 (t/deftest production-metadata-test
-  (let [documents (stasis/slurp-directory "resources/prd/ns" #"\.yml$")]
+  (let [documents (update-vals (stasis/slurp-directory "resources/prd/ns" #"\.yml$")
+                               yaml/parse-string)]
     (t/testing "arglists match the metadata of the documented var"
       (let [strip-ns (partial walk/postwalk #(if (symbol? %) (symbol (name %)) %))]
-        (doseq [[path yml] documents
-                :let [{:keys [ns name arglists]} (yaml/parse-string yml)
-                      documented-var (ns-resolve (symbol ns) (symbol name))]]
+        (doseq [[path {:keys [ns name arglists]}] documents
+                :let [documented-var (ns-resolve (symbol ns) (symbol name))]]
           (t/is (some? documented-var) path)
           (t/is (= (strip-ns (:arglists (meta documented-var)))
                    (some-> arglists c.pages.ns/format-value read-string))
                 path))))
     (t/testing "annotations use known keys and categories"
-      (doseq [[path yml] documents
-              :let [data (yaml/parse-string yml)]]
+      (doseq [[path data] documents]
         (t/is (empty? (remove #{:c/category :c/source :c/function :c/fn-notation :c/fn-notation-env :c/impl}
                               (filter #(= "c" (namespace %)) (keys data))))
               path)
         (t/is (contains? #{nil "collection" "predicate"} (:c/category data)) path)))))
 
 (t/deftest site-escape-test
-  (t/is (empty? (->> (c/site)
+  (t/is (empty? (->> @*site*
                      (filter (fn [[key val]]
                                (and (str/ends-with? key ".html")
                                     (re-find #"<lambda>|<classpath>|<filters>|&amp;(?:lt|gt|amp|quot|apos);" val))))
@@ -93,7 +99,7 @@
 
 (t/deftest site-links-test
   (t/testing "every link in the sitemap decodes to the path of an exported page"
-    (let [site (dissoc (c/site) "/sitemap/index.html")
+    (let [site (dissoc @*site* "/sitemap/index.html")
           [_ links] (:body (c.pages.sitemap/sitemap-html site))]
       (t/is (= (->> (keys site)
                     (filter #(str/ends-with? % ".html"))
@@ -147,24 +153,48 @@
     (t/is (str/includes? (c/render-page (c.pages.index/page)) "No vars are available."))))
 
 (t/deftest handler-test
-  (let [site (c/site)]
-    (with-redefs [c/site (constantly site)]
-      (let [handler (c/handler)
-            home (handler {:uri "/"})
-            css (handler {:uri "/assets/index.css"})
-            script (handler {:uri "/assets/catalog.js"})
-            dot-dot (handler {:uri "/ns/clojure/core/%5Bdot-dot%5D/"})
-            division (handler {:uri "/ns/clojure/core/%5Bs%5D/"})
-            predicate (handler {:uri "/ns/clojure/core/coll%3F/"})]
-        (t/is (str/includes? (:body home) "href=\"/sitemap/\""))
-        (t/is (str/includes? (:body home) "href=\"/ns/clojure/core/%5Bdot-dot%5D/\""))
-        (t/is (every? #(= 200 (:status %)) [home css script dot-dot division predicate]))
-        (t/is (= "text/css" (get-in css [:headers "Content-Type"])))
-        (t/is (= "text/javascript" (get-in script [:headers "Content-Type"])))
-        (t/is (str/includes? (:body dot-dot) ":name .."))
-        (t/is (str/includes? (:body division) ":name /"))
-        (t/is (str/includes? (:body predicate) ":name coll?"))
-        (t/is (= 404 (:status (handler {:uri "/missing/"}))))))))
+  (let [handler (#'c/serve (constantly @*site*))
+        home (handler {:uri "/"})
+        css (handler {:uri "/assets/index.css"})
+        script (handler {:uri "/assets/catalog.js"})
+        dot-dot (handler {:uri "/ns/clojure/core/%5Bdot-dot%5D/"})
+        division (handler {:uri "/ns/clojure/core/%5Bs%5D/"})
+        predicate (handler {:uri "/ns/clojure/core/coll%3F/"})]
+    (t/is (str/includes? (:body (handler {:uri "/function-notation/"})) ":c/fn-notation"))
+    (t/is (str/includes? (:body home) "href=\"/sitemap/\""))
+    (t/is (str/includes? (:body home) "href=\"/ns/clojure/core/%5Bdot-dot%5D/\""))
+    (t/is (every? #(= 200 (:status %)) [home css script dot-dot division predicate]))
+    (t/is (= "text/css" (get-in css [:headers "Content-Type"])))
+    (t/is (= "text/javascript" (get-in script [:headers "Content-Type"])))
+    (t/is (str/includes? (:body dot-dot) ":name .."))
+    (t/is (str/includes? (:body division) ":name /"))
+    (t/is (str/includes? (:body predicate) ":name coll?"))
+    (t/is (= 404 (:status (handler {:uri "/missing/"}))))))
+
+(t/deftest cached-site-test
+  (let [inputs (atom {:sources {"/x.yml" "name: x"} :public {} :spectrum {}})
+        pages (#'c/cached-site #(deref inputs))
+        initial (pages)]
+    (t/is (identical? initial (pages)))
+    (swap! inputs assoc-in [:sources "/x.yml"] "name: changed")
+    (t/is (str/includes? (get (pages) "/ns/x/index.html") ":name changed"))
+    (swap! inputs assoc-in [:sources "/x.yml"] "name: [broken")
+    (dotimes [_ 2]
+      (t/is (thrown-with-msg? clojure.lang.ExceptionInfo #"/x.yml" (pages))))
+    (swap! inputs assoc :sources {} :public {"/a.css" "new"})
+    (t/is (nil? (get (pages) "/ns/x/index.html")))
+    (t/is (= "new" (get (pages) "/a.css")))
+    (with-redefs [c/blog-name "Reloaded"]
+      (t/is (str/includes? (get (pages) "/index.html") "Reloaded")))
+    (t/is (not (str/includes? (get (pages) "/index.html") "Reloaded")))))
+
+(t/deftest duplicate-route-test
+  (let [sources {"/a/...yml" "name: dots" "/a/[dot-dot].yml" "name: literal"}
+        error (try
+                (#'c/render-site {:sources sources :public {} :spectrum {}})
+                (catch clojure.lang.ExceptionInfo error error))]
+    (t/is (= "/ns/a/[dot-dot]/index.html" (:path (ex-data error))))
+    (t/is (= (set (keys sources)) (set (:sources (ex-data error)))))))
 
 (t/deftest validate-before-export-test
   (let [cleared? (atom false)]

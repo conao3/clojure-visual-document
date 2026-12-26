@@ -35,18 +35,31 @@
               [:a {:href "/sitemap/"} "Sitemap"]]
              body]])))
 
-(defn site []
-  (let [docs (->> (stasis/slurp-directory "resources/prd/ns" #"\.yml$")
-                  (mapv c.pages.ns/document))
+(defn- read-inputs []
+  {:sources (stasis/slurp-directory "resources/prd/ns" #"\.yml$")
+   :public (stasis/slurp-directory "resources/public" #"\.[^.]+$")
+   :spectrum (stasis/slurp-directory "generated/spectrum" #"\.[^.]+$")})
+
+(defn- render-site [{:keys [sources public spectrum]}]
+  (let [docs (mapv (fn [[source :as entry]]
+                     (assoc (c.pages.ns/document entry) :source source))
+                   sources)
+        _ (doseq [[path matches] (group-by :path docs)
+                  :when (next matches)]
+            (let [files (mapv :source matches)]
+              (throw (ex-info (str "Duplicate route " path " from " files)
+                              {:path path :sources files}))))
         obj (stasis/merge-page-sources
-             {:public (stasis/slurp-directory "resources/public" #"\.[^.]+$")
-              :spectrum (-> (stasis/slurp-directory "generated/spectrum" #"\.[^.]+$")
-                            (update-keys (partial str "/assets/spectrum")))
+             {:public public
+              :spectrum (update-keys spectrum (partial str "/assets/spectrum"))
               :prd-ns (into {} (map (juxt :path (comp render-page :page))) docs)
               :static {"/index.html" (render-page (c.pages.index/page docs))
                        "/function-notation/index.html" (render-page (c.pages.function-notation/page))}})]
     (-> obj
         (assoc "/sitemap/index.html" (-> (c.pages.sitemap/sitemap-html obj) render-page)))))
+
+(defn site []
+  (render-site (read-inputs)))
 
 (defn export [& _args]
   (let [pages (site)
@@ -59,8 +72,34 @@
     (println "Export complete:")
     (stasis/report-differences old-files (load-export-dir))))
 
+(defn- render-state []
+  ;; Include private helpers and values such as blog-name in REPL reloads.
+  (into {} (for [ns-sym '[visual-document.core visual-document.routes
+                          visual-document.pages.function-notation
+                          visual-document.pages.index visual-document.pages.ns
+                          visual-document.pages.sitemap]
+                 v (vals (ns-interns ns-sym))]
+             [v @v])))
+
+(defn- cached-site [load-inputs]
+  (let [cache (atom nil)]
+    (fn []
+      (let [inputs (load-inputs)]
+        (locking cache
+          (let [state (render-state)
+                [old-state old-inputs pages] @cache]
+            (if (and (= state old-state) (= inputs old-inputs))
+              pages
+              (let [fresh (render-site inputs)]
+                (when (= state (render-state))
+                  (reset! cache [state inputs fresh]))
+                fresh))))))))
+
+(defn- serve [get-pages]
+  (wrap-content-type (stasis/serve-pages get-pages stasis-config)))
+
 (defn handler []
-  (wrap-content-type (stasis/serve-pages site stasis-config)))
+  (serve (cached-site #'read-inputs)))
 
 (defn start-server [& _args]
   (jetty/run-jetty
