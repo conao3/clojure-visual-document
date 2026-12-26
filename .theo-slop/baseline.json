@@ -1,0 +1,100 @@
+{
+  "base": "4b400648a7744e57e84f67b6453a3d73ea0ab62f",
+  "environment": "Codex Cloud Linux, Node v24.22.3, OpenJDK 21.0.13, Clojure CLI 1.12.0.1530, locked artifacts prefetched",
+  "timing": "Wall seconds per fresh make process including startup. First run includes local classpath setup. JVM runs include competing audit processes. Setup failures excluded (missing CLI, then Maven network unreachable before locked prefetch).",
+  "make test-browser": {
+    "runs": [
+      {
+        "seconds": 0.293292,
+        "exit": 0
+      },
+      {
+        "seconds": 0.272716,
+        "exit": 0
+      },
+      {
+        "seconds": 0.121627,
+        "exit": 0
+      },
+      {
+        "seconds": 0.155547,
+        "exit": 0
+      },
+      {
+        "seconds": 0.194048,
+        "exit": 0
+      },
+      {
+        "seconds": 0.181134,
+        "exit": 0
+      },
+      {
+        "seconds": 0.18001,
+        "exit": 0
+      },
+      {
+        "seconds": 0.258759,
+        "exit": 0
+      },
+      {
+        "seconds": 0.190871,
+        "exit": 0
+      },
+      {
+        "seconds": 0.218595,
+        "exit": 0
+      }
+    ],
+    "median_seconds": 0.1924595,
+    "failures": 0,
+    "tests_per_run": 2
+  },
+  "make test": {
+    "runs": [
+      {
+        "seconds": 10.30984,
+        "exit": 0
+      },
+      {
+        "seconds": 7.415768,
+        "exit": 0
+      },
+      {
+        "seconds": 6.689534,
+        "exit": 0
+      },
+      {
+        "seconds": 7.880432,
+        "exit": 0
+      },
+      {
+        "seconds": 12.528797,
+        "exit": 0
+      },
+      {
+        "seconds": 8.99988,
+        "exit": 0
+      },
+      {
+        "seconds": 9.786368,
+        "exit": 0
+      },
+      {
+        "seconds": 12.445588,
+        "exit": 0
+      },
+      {
+        "seconds": 9.884957,
+        "exit": 0
+      },
+      {
+        "seconds": 8.150712,
+        "exit": 0
+      }
+    ],
+    "median_seconds": 9.393124,
+    "failures": 0,
+    "tests_per_run": 11,
+    "assertions_per_run": 2757
+  }
+}

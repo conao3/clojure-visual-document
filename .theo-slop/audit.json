@@ -1,0 +1,70 @@
+{
+  "scope": "Stage 1 review only. All src, dev, resources/public and test files, build configuration and CI. Generated assets and YAML are data.",
+  "checks": {
+    "unconditionally_passing_tests": 0,
+    "fixed_sleeps": 0,
+    "confirmed_dead_public_apis": 0
+  },
+  "findings": [
+    {
+      "id": 1,
+      "category": "Conditional test gap",
+      "location": "test/visual_document/core_test.clj:69-85",
+      "evidence": "Both metadata loops perform zero assertions for an empty document map. Check that documents is nonempty before iteration. The handler test separately requires specific production pages."
+    },
+    {
+      "id": 2,
+      "category": "Duplicate parsing",
+      "location": "test/visual_document/core_test.clj:73,81",
+      "evidence": "The two loops parse the same 679 YAML strings twice. Share parsed entries while retaining both assertion groups and path diagnostics."
+    },
+    {
+      "id": 3,
+      "category": "Repeated site construction",
+      "location": "test/visual_document/core_test.clj:62,88,96,150",
+      "evidence": "Four read-only tests each build the entire site. Check fixture isolation before sharing one immutable site per run. The export failure test needs its own stub."
+    },
+    {
+      "id": 4,
+      "category": "Forwarding wrapper",
+      "location": "src/visual_document/pages/sitemap.clj:6-7",
+      "evidence": "path->href only delegates to routes/path->href. The sitemap calls routes/page-path->href directly. Check external callers before changing this public var."
+    },
+    {
+      "id": 5,
+      "category": "Unused public adapter",
+      "location": "src/visual_document/pages/ns.clj:66-69",
+      "evidence": "pages maps page into a path dictionary. No in-tree caller uses pages. The site consumes document directly and tests still exercise page. External use is unknown."
+    },
+    {
+      "id": 6,
+      "category": "Duplicate suffix handling",
+      "location": "src/visual_document/pages/ns.clj:27,49",
+      "evidence": "document and var-path both strip the same terminal .yml from the same source path. Pass the stripped title into the private helper and retain dot escaping."
+    },
+    {
+      "id": 7,
+      "category": "Route collision",
+      "location": "src/visual_document/pages/ns.clj:26-32 and src/visual_document/core.clj:45",
+      "evidence": "Calling document with /a/...yml and /a/[dot-dot].yml yields /ns/a/[dot-dot]/index.html for both. The path map silently keeps one document while the catalog lists both. Reject duplicate paths before export. The current 679 inputs export to 679 distinct pages."
+    },
+    {
+      "id": 8,
+      "category": "Published placeholder",
+      "location": "src/visual_document/pages/function_notation.clj:5-7",
+      "evidence": "The sitemap links to /function-notation/ whose entire page body is a hello heading. Confirm the intended notation content before changing this route."
+    },
+    {
+      "id": 9,
+      "category": "Redundant docstring",
+      "location": "src/visual_document/core.clj:70-73",
+      "evidence": "The docstring repeats the role of -main without explaining that it only logs arguments. The server and export each have separate entry points."
+    },
+    {
+      "id": 10,
+      "category": "Repeated rendering",
+      "location": "src/visual_document/core.clj:38-49,62-63",
+      "evidence": "Stasis invokes site on each normal request including CSS and JavaScript. See 10wh.md for measured impact and cache constraints."
+    }
+  ]
+}
